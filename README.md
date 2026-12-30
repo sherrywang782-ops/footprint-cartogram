@@ -4,10 +4,11 @@ An interactive world cartogram that compares countries by population,
 greenhouse gases, cumulative carbon, consumption carbon, ecological
 footprint, or municipal solid waste.
 
-The web map starts on **None** and shows the world by geographic land area.
-Selecting a measure changes every country's area to represent its share of
-that measure. Selecting another measure or moving the year slider morphs the
-whole map through one synchronized animation.
+## Demo
+
+<video src="./Footprint%20Cartogram.mov" autoplay loop muted playsinline controls width="100%">
+  Your browser does not support embedded MOV playback.
+</video>
 
 ## Current web map
 
@@ -20,51 +21,10 @@ whole map through one synchronized animation.
 - `web/data/shapes/land.json` - unchanged land-area map for None
 - `web/colors.js` - country-specific HSL hue values
 
-The map:
-
-- Starts with None selected on every refresh.
-- Shows a responsive grid of circular measure buttons.
-- Places each measure name directly below its circle.
-- Keeps Population immediately after None.
-- Builds year-slider limits from metadata.
-- Loads only the selected measure/year shape file.
-- Loads `data/shapes/land.json` when None is selected.
-- Uses screen-coordinate SVG paths directly.
-- Uses one SVG path per country.
-- Updates only each path's `d` and fill after initial creation.
-- Updates country fill colors from values and missing-data status.
-- Lets users tap or hover a country to see its figure.
-- Calculates per-person figures for measures other than Population.
-- Uses 1000 ms for measure-button transitions and 150 ms for slider
-  transitions.
-- Uses smoothstep easing and honors `prefers-reduced-motion`.
-- Cancels stale shape requests and replaces active animations when users
-  interact quickly.
-
 The current shape files use the same country, ring, and point order. The
 browser interpolates every point from the current shape to the target shape,
 so the entire world changes through one timeline rather than countries
 replacing their paths separately.
-
-## Current None/base setup
-
-The current `03_cartogram.py` writes the unchanged 110m Natural Earth
-topology to:
-
-```text
-web/data/shapes/land.json
-```
-
-The browser's `loadBaseShapes` function loads this file directly when None is
-selected.
-
-`05_pages.py` writes per-year measure files, rebuilds
-`web/data/shapes.json`, and generates `land.json` from the 110m outline.
-
-The Pages workflow installs the cartogram dependencies and runs
-`05_pages.py`, so a clean GitHub Pages checkout generates `land.json` during
-the build. The generated file is uploaded with the Pages artifact even though
-`web/data/shapes/` is ignored by Git.
 
 ## Repository structure
 
@@ -73,10 +33,6 @@ the build. The generated file is uploaded with the Pages artifact even though
 |-- .github/workflows/pages.yml
 |-- data/
 |   |-- raw/
-|   |   |-- owid_co2.xlsx
-|   |   |-- NFBA 2026 Public Data Package_r1.2.xlsx
-|   |   |-- WB_WAW.csv
-|   |   `-- ne_110m_admin_0_countries.geojson
 |   `-- processed/
 |       |-- countries.csv
 |       |-- country_lookup.csv
@@ -90,18 +46,18 @@ the build. The generated file is uploaded with the Pages artifact even though
 |-- web/
 |   |-- index.html
 |   |-- colors.js
-|   |-- .nojekyll
 |   `-- data/
 |       |-- values.json
 |       |-- metadata.json
 |       |-- shapes.json
 |       `-- shapes/
 |-- requirements.txt
+|-- Footprint Cartogram.mov
 `-- README.md
 ```
 
 The current data has 138 measure/year combinations. Each combination has a
-cached JSON file in `data/processed/cartograms/`. The browser-ready per-year
+cached JSON file in `data/processed/cartograms/`. Browser-ready per-year
 files are under `web/data/shapes/`.
 
 The current `flow-v1` solver does not read or write NPY files. Legacy NPY
@@ -144,38 +100,6 @@ Run from the repository root:
 .venv/bin/python pipeline/02_validate.py
 .venv/bin/python pipeline/03_cartogram.py
 .venv/bin/python pipeline/04_export.py
-```
-
-The full flow is:
-
-```text
-Raw source files
-    |
-    v
-01_clean.py
-    |
-    v
-data/processed/countries.csv
-data/processed/country_lookup.csv
-    |
-    v
-02_validate.py
-    |
-    v
-03_cartogram.py
-    |
-    v
-data/processed/cartograms/<measure>-<year>.json
-web/data/shapes/land.json
-    |
-    v
-04_export.py
-    |
-    v
-web/data/values.json
-web/data/metadata.json
-web/data/shapes.json
-web/data/shapes/<measure>-<year>.json
 ```
 
 ### 1. Clean: `01_clean.py`
@@ -243,25 +167,12 @@ The solver:
 The current solver is a continuous flow-based cartogram, not the earlier
 centroid-scaling solver.
 
-The current JSON cache file contains:
-
-```text
-input_hash
-measure
-year
-shapes
-```
-
+The JSON cache file contains `input_hash`, `measure`, `year`, and `shapes`.
 The input hash includes normalized rows, exact 110m outline bytes, and
 `flow-v1`. The script skips a measure/year when its cache hash matches.
 
-The script also writes:
-
-```text
-web/data/shapes/land.json
-```
-
-This is the unchanged 110m topology for the None button.
+The script also writes `web/data/shapes/land.json`, the unchanged 110m
+topology for the None button.
 
 ### 4. Export: `04_export.py`
 
@@ -272,26 +183,17 @@ This is the unchanged 110m topology for the None button.
 - `web/data/shapes.json`
 - `web/data/shapes/<measure>-<year>.json`
 
-`values.json` stores figures by:
-
-```text
-measure -> year -> ISO3 -> value
-```
-
+`values.json` stores figures by `measure -> year -> ISO3 -> value`.
 Missing values become JSON `null`.
 
 `metadata.json` contains labels, units, available years, notes, and sources.
-
 `shapes.json` contains the per-year shape-file index.
 
 ### 5. GitHub Pages: `05_pages.py`
 
 `05_pages.py` reads JSON cartogram caches and writes browser-ready per-year
-files under `web/data/shapes/`. It rebuilds `web/data/shapes.json` and touches
-`web/.nojekyll`.
-
-It generates `land.json` from the 110m outline. It does not generate
-`base.json`.
+files under `web/data/shapes/`. It rebuilds `web/data/shapes.json`, touches
+`web/.nojekyll`, and generates `land.json` from the 110m outline.
 
 The Pages workflow:
 
@@ -304,7 +206,7 @@ The workflow runs on pushes to `main` and manual dispatch.
 
 ## Dependencies
 
-`requirements.txt` currently includes:
+`requirements.txt` includes:
 
 ```text
 openpyxl>=3.1,<4
@@ -331,11 +233,7 @@ Install with:
 .venv/bin/python -m http.server 8000 --directory web
 ```
 
-Open:
-
-```text
-http://127.0.0.1:8000/index.html
-```
+Open `http://127.0.0.1:8000/index.html`.
 
 To recreate browser shape files from JSON caches:
 
