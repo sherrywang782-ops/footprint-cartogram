@@ -6,9 +6,7 @@ footprint, or municipal solid waste.
 
 ## Demo
 
-<video src="./Footprint%20Cartogram.mov" autoplay loop muted playsinline controls width="100%">
-  Your browser does not support embedded MOV playback.
-</video>
+![Footprint Cartogram demo](./Footprint%20Cartogram.gif)
 
 ## Current web map
 
