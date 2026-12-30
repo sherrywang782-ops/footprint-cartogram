@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Who weighs on the planet?</title>
+  <style>
+    :root {
+      --bg: #eef1ee;
+      --ink: #17241f;
+      --mute: #56655f;
+      --on: #e2901a;
+      --line: #fff;
+      --none: #b9c0bc;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #34383a;
+        --ink: #f2f4f2;
+        --mute: #b7bfbb;
+        --on: #f4b13d;
+        --line: #dfe5e2;
+        --none: #6d7376;
+      }
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 18px;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 0 0 12px;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px 12px;
+      align-items: start;
+    }
+    .measure-control {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-width: 0;
+    }
+    .measure-button {
+      padding: 2px;
+    }
+    .measure-button i {
+      margin: 0;
+    }
+    .measure-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 28px;
+    }
+    .measure-name {
+      box-sizing: border-box;
+      max-width: 94px;
+      padding: 2px 0;
+    }
+    .measure-name[aria-pressed="true"] {
+      color: var(--on);
+      font-weight: 700;
+    }
+    button {
+      background: none;
+      border: 0;
+      color: inherit;
+      font: 13px system-ui;
+      cursor: pointer;
+      padding: 2px;
+      text-align: center;
+    }
+    button i {
+      display: block;
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 4px;
+      border-radius: 50%;
+      background: #5866ee;
+      border: 2px solid var(--line);
+    }
+    button[aria-pressed="true"] i {
+      background: var(--on);
+    }
+    #tot {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--on);
+      margin-top: 14px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: transparent;
+    }
+    path {
+      stroke: var(--line);
+      stroke-width: 0.5;
+      vector-effect: non-scaling-stroke;
+      cursor: pointer;
+    }
+    path.sel {
+      stroke: var(--ink);
+      stroke-width: 2.5;
+    }
+    #yr {
+      width: 100%;
+      accent-color: var(--on);
+    }
+    label {
+      font-weight: 700;
+    }
+    #info {
+      min-height: 3em;
+      font-weight: 600;
+    }
+    small {
+      color: var(--mute);
+      display: block;
+    }
+    #status {
+      min-height: 1.5em;
+      color: var(--mute);
+    }
+  </style>
+  <main>
+    <h1>Who weighs on the planet?</h1>
+    <div id="status">Loading data...</div>
+    <nav id="nav" aria-label="Measures"></nav>
+    <div id="tot"></div>
+    <div id="note"></div>
+    <svg
+      id="svg"
+      viewBox="0 0 1000 510"
+      role="img"
+      aria-label="World cartogram"
+    ></svg>
+    <label for="yr">Year: <output id="yo">2023</output></label>
+    <input id="yr" type="range" min="1990" max="2023" value="2023" />
+    <div id="info" aria-live="polite">Tap or hover over a country.</div>
+    <small
+      >Bigger means a larger share of the world total. Grey means no data. The
+      map loads only the selected measure/year shape file.</small
+    >
+  </main>
+  <script src="colors.js"></script>
+  <script>
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.querySelector("#svg"),
+      nav = document.querySelector("#nav");
+    const yr = document.querySelector("#yr"),
+      yo = document.querySelector("#yo");
+    const status = document.querySelector("#status"),
+      tot = document.querySelector("#tot");
+    const note = document.querySelector("#note"),
+      info = document.querySelector("#info");
+    const NAMES = {
+      IDN: "Indonesia",
+      MYS: "Malaysia",
+      CHL: "Chile",
+      BOL: "Bolivia",
+      PER: "Peru",
+      ARG: "Argentina",
+      ESB: "Dhekelia Cantonment",
+      CYP: "Cyprus",
+      IND: "India",
+      CHN: "People's Republic of China",
+      ISR: "Israel",
+      PSE: "Palestine",
+      LBN: "Lebanon",
+      ETH: "Ethiopia",
+      SSD: "South Sudan",
+      SOM: "Somalia",
+      KEN: "Kenya",
+      MWI: "Malawi",
+      TZA: "Tanzania",
+      SYR: "Syria",
+      SOL: "Somaliland",
+      FRA: "France",
+      SUR: "Suriname",
+      GUY: "Guyana",
+      KOR: "South Korea",
+      PRK: "North Korea",
+      MAR: "Morocco",
+      ESH: "Western Sahara",
+      CRI: "Costa Rica",
+      NIC: "Nicaragua",
+      COG: "Republic of the Congo",
+      COD: "Democratic Republic of the Congo",
+      BTN: "Bhutan",
+      UKR: "Ukraine",
+      BLR: "Belarus",
+      NAM: "Namibia",
+      ZAF: "South Africa",
+      MAF: "Saint Martin",
+      SXM: "Sint Maarten",
+      OMN: "Oman",
+      UZB: "Uzbekistan",
+      KAZ: "Kazakhstan",
+      TJK: "Tajikistan",
+      LTU: "Lithuania",
+      BRA: "Brazil",
+      URY: "Uruguay",
+      MNG: "Mongolia",
+      RUS: "Russia",
+      CZE: "Czech Republic",
+      DEU: "Germany",
+      EST: "Estonia",
+      LVA: "Latvia",
+      NOR: "Norway",
+      SWE: "Sweden",
+      FIN: "Finland",
+      VNM: "Vietnam",
+      KHM: "Cambodia",
+      LUX: "Luxembourg",
+      ARE: "United Arab Emirates",
+      BEL: "Belgium",
+      GEO: "Georgia",
+      MKD: "North Macedonia",
+      ALB: "Albania",
+      AZE: "Azerbaijan",
+      KOS: "Kosovo",
+      TUR: "Turkey",
+      ESP: "Spain",
+      LAO: "Laos",
+      KGZ: "Kyrgyzstan",
+      ARM: "Armenia",
+      DNK: "Denmark",
+      LBY: "Libya",
+      TUN: "Tunisia",
+      ROU: "Romania",
+      HUN: "Hungary",
+      SVK: "Slovakia",
+      POL: "Poland",
+      IRL: "Ireland",
+      GBR: "United Kingdom",
+      GRC: "Greece",
+      ZMB: "Zambia",
+      SLE: "Sierra Leone",
+      GIN: "Guinea",
+      LBR: "Liberia",
+      CAF: "Central African Republic",
+      SDN: "Sudan",
+      DJI: "Djibouti",
+      ERI: "Eritrea",
+      AUT: "Austria",
+      IRQ: "Iraq",
+      ITA: "Italy",
+      CHE: "Switzerland",
+      IRN: "Iran",
+      NLD: "Netherlands",
+      LIE: "Liechtenstein",
+      CIV: "Ivory Coast",
+      SRB: "Serbia",
+      MLI: "Mali",
+      SEN: "Senegal",
+      NGA: "Nigeria",
+      BEN: "Benin",
+      AGO: "Angola",
+      HRV: "Croatia",
+      SVN: "Slovenia",
+      QAT: "Qatar",
+      SAU: "Saudi Arabia",
+      BWA: "Botswana",
+      ZWE: "Zimbabwe",
+      PAK: "Pakistan",
+      BGR: "Bulgaria",
+      THA: "Thailand",
+      SMR: "San Marino",
+      HTI: "Haiti",
+      DOM: "Dominican Republic",
+      TCD: "Chad",
+      KWT: "Kuwait",
+      SLV: "El Salvador",
+      GTM: "Guatemala",
+      TLS: "East Timor",
+      BRN: "Brunei",
+      MCO: "Monaco",
+      DZA: "Algeria",
+      MOZ: "Mozambique",
+      SWZ: "Eswatini",
+      BDI: "Burundi",
+      RWA: "Rwanda",
+      MMR: "Myanmar",
+      BGD: "Bangladesh",
+      AND: "Andorra",
+      AFG: "Afghanistan",
+      MNE: "Montenegro",
+      BIH: "Bosnia and Herzegovina",
+      UGA: "Uganda",
+      USG: "Guantanamo Bay Naval Base",
+      CUB: "Cuba",
+      HND: "Honduras",
+      ECU: "Ecuador",
+      COL: "Colombia",
+      PRY: "Paraguay",
+      PRT: "Portugal",
+      MDA: "Moldova",
+      TKM: "Turkmenistan",
+      JOR: "Jordan",
+      NPL: "Nepal",
+      LSO: "Lesotho",
+      CMR: "Cameroon",
+      GAB: "Gabon",
+      NER: "Niger",
+      BFA: "Burkina Faso",
+      TGO: "Togo",
+      GHA: "Ghana",
+      GNB: "Guinea-Bissau",
+      GIB: "Gibraltar",
+      USA: "United States of America",
+      CAN: "Canada",
+      MEX: "Mexico",
+      BLZ: "Belize",
+      PAN: "Panama",
+      VEN: "Venezuela",
+      PNG: "Papua New Guinea",
+      EGY: "Egypt",
+      YEM: "Yemen",
+      MRT: "Mauritania",
+      GNQ: "Equatorial Guinea",
+      GMB: "The Gambia",
+      HKG: "Hong Kong",
+      VAT: "Vatican City",
+      CYN: "Turkish Republic of Northern Cyprus",
+      CNM: "United Nations Buffer Zone in Cyprus",
+      KAS: "Siachen Glacier",
+      WSB: "Akrotiri Sovereign Base Area",
+      SPI: "Southern Patagonian Ice Field",
+      BRT: "Bir Tawil",
+      ATA: "Antarctica",
+      AUS: "Australia",
+      GRL: "Greenland",
+      FJI: "Fiji",
+      NZL: "New Zealand",
+      NCL: "New Caledonia",
+      MDG: "Madagascar",
+      PHL: "Philippines",
+      LKA: "Sri Lanka",
+      CUW: "Curaçao",
+      ABW: "Aruba",
+      BHS: "The Bahamas",
+      TCA: "Turks and Caicos Islands",
+      TWN: "Taiwan",
+      JPN: "Japan",
+      SPM: "Saint Pierre and Miquelon",
+      ISL: "Iceland",
+      PCN: "Pitcairn Islands",
+      PYF: "French Polynesia",
+      ATF: "French Southern and Antarctic Lands",
+      SYC: "Seychelles",
+      KIR: "Kiribati",
+      MHL: "Marshall Islands",
+      TTO: "Trinidad and Tobago",
+      GRD: "Grenada",
+      VCT: "Saint Vincent and the Grenadines",
+      BRB: "Barbados",
+      LCA: "Saint Lucia",
+      DMA: "Dominica",
+      UMI: "United States Minor Outlying Islands",
+      MSR: "Montserrat",
+      ATG: "Antigua and Barbuda",
+      KNA: "Saint Kitts and Nevis",
+      VIR: "United States Virgin Islands",
+      BLM: "Saint Barthélemy",
+      PRI: "Puerto Rico",
+      AIA: "Anguilla",
+      VGB: "British Virgin Islands",
+      JAM: "Jamaica",
+      CYM: "Cayman Islands",
+      BMU: "Bermuda",
+      HMD: "Heard Island and McDonald Islands",
+      SHN: "Saint Helena",
+      MUS: "Mauritius",
+      COM: "Comoros",
+      STP: "São Tomé and Príncipe",
+      CPV: "Cape Verde",
+      MLT: "Malta",
+      JEY: "Jersey",
+      GGY: "Guernsey",
+      IMN: "Isle of Man",
+      ALA: "Åland",
+      FRO: "Faroe Islands",
+      IOT: "British Indian Ocean Territory",
+      SGP: "Singapore",
+      NFK: "Norfolk Island",
+      COK: "Cook Islands",
+      TON: "Tonga",
+      WLF: "Wallis and Futuna",
+      WSM: "Samoa",
+      SLB: "Solomon Islands",
+      TUV: "Tuvalu",
+      MDV: "Maldives",
+      NRU: "Nauru",
+      FSM: "Federated States of Micronesia",
+      SGS: "South Georgia and the South Sandwich Islands",
+      FLK: "Falkland Islands",
+      VUT: "Vanuatu",
+      NIU: "Niue",
+      ASM: "American Samoa",
+      PLW: "Palau",
+      GUM: "Guam",
+      MNP: "Northern Mariana Islands",
+      BHR: "Bahrain",
+      PGA: "Wake Island",
+      MAC: "Macau",
+      BJN: "Bajo Nuevo Bank",
+      SER: "Serranilla Bank",
+      SCR: "Scarborough Shoal",
+    };
+    let metadata = null,
+      values = null,
+      shapeIndex = null;
+    let selected = null,
+      year = 2023,
+      preferredYear = 2023,
+      paths = new Map(),
+      selectedIso = null,
+      currentShapes = null,
+      animationFrame = null;
+    let shapeRequest = 0;
+
+    const fmt = (n) =>
+      n.toLocaleString("en", {
+        maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0,
+      });
+    const hash = (s) =>
+      [...s].reduce((n, c) => ((n << 5) - n + c.charCodeAt(0)) | 0, 0);
+    const nameFor = (iso) => NAMES[iso] || iso;
+
+    async function fetchJson(path) {
+      const response = await fetch(new URL(path, window.location.href));
+      if (!response.ok) throw new Error(path + " returned " + response.status);
+      return response.json();
+    }
+
+    function setStatus(text) {
+      status.textContent = text;
+    }
+
+    function buildButtons() {
+      nav.replaceChildren();
+      const population = metadata.measures.find((x) => x.id === "population");
+      const items = [
+        { id: null, label: "None" },
+        ...(population ? [population] : []),
+        ...metadata.measures.filter((x) => x.id !== "population"),
+      ];
+      for (const item of items) {
+        const control = document.createElement("div");
+        control.className = "measure-control";
+        const circleButton = document.createElement("button");
+        circleButton.className = "measure-button";
+        circleButton.dataset.id = item.id || "";
+        circleButton.innerHTML = "<i></i>";
+        circleButton.setAttribute(
+          "aria-pressed",
+          item.id === selected ? "true" : "false",
+        );
+        circleButton.onclick = () => chooseMeasure(item.id);
+        const nameRow = document.createElement("div");
+        nameRow.className = "measure-name-row";
+        const nameButton = document.createElement("button");
+        nameButton.className = "measure-name";
+        nameButton.dataset.id = item.id || "";
+        nameButton.textContent = item.label;
+        nameButton.setAttribute(
+          "aria-pressed",
+          item.id === selected ? "true" : "false",
+        );
+        nameButton.onclick = () => chooseMeasure(item.id);
+        nameRow.append(nameButton);
+        control.append(circleButton, nameRow);
+        nav.append(control);
+      }
+    }
+
+    function chooseMeasure(id) {
+      selected = id;
+      const measure = id ? metadata.measures.find((x) => x.id === id) : null;
+      if (measure) {
+        const years = measure.years;
+        const preferred = years.includes(2023) ? 2023 : years[years.length - 1];
+        year = years.includes(preferredYear) ? preferredYear : preferred;
+        yr.min = years[0];
+        yr.max = years[years.length - 1];
+        yr.value = year;
+        yr.disabled = years.length === 1;
+      } else {
+        year = 2023;
+        yr.min = 1990;
+        yr.max = 2023;
+        yr.value = 2023;
+        yr.disabled = false;
+      }
+      buildButtons();
+      render(1000);
+    }
+
+    function shapePath(rings) {
+      let path = "";
+      for (const ring of rings) {
+        if (!ring || ring.length < 3) continue;
+        const first = ring[0];
+        path += "M" + first[0].toFixed(2) + " " + first[1].toFixed(2);
+        for (let i = 1; i < ring.length; i++) {
+          const point = ring[i];
+          path += "L" + point[0].toFixed(2) + " " + point[1].toFixed(2);
+        }
+        path += "Z";
+      }
+      return path;
+    }
+
+    function updatePathData(shapes) {
+      for (const [iso3, rings] of Object.entries(shapes)) {
+        const path = paths.get(iso3);
+        if (path) path.setAttribute("d", shapePath(rings));
+      }
+    }
+
+    function interpolateShapes(fromShapes, toShapes, progress) {
+      const output = {};
+      for (const [iso3, toRings] of Object.entries(toShapes)) {
+        const fromRings = fromShapes[iso3];
+        output[iso3] = toRings.map((toRing, ringIndex) =>
+          toRing.map((toPoint, pointIndex) => {
+            const fromPoint = fromRings[ringIndex][pointIndex];
+            return [
+              fromPoint[0] + (toPoint[0] - fromPoint[0]) * progress,
+              fromPoint[1] + (toPoint[1] - fromPoint[1]) * progress,
+            ];
+          }),
+        );
+      }
+      return output;
+    }
+
+    function animateShapes(toShapes, duration) {
+      const fromShapes = currentShapes;
+      if (!fromShapes || duration <= 0) {
+        currentShapes = toShapes;
+        updatePathData(toShapes);
+        return;
+      }
+      cancelAnimationFrame(animationFrame);
+      const startedAt = performance.now();
+      const reducedMotion = matchMedia(
+        "(prefers-reduced-motion:reduce)",
+      ).matches;
+      const step = (now) => {
+        const linear =
+          reducedMotion || !duration
+            ? 1
+            : Math.min(1, Math.max(0, (now - startedAt) / duration));
+        const progress = linear * linear * (3 - 2 * linear);
+        currentShapes = interpolateShapes(fromShapes, toShapes, progress);
+        updatePathData(currentShapes);
+        if (linear < 1) animationFrame = requestAnimationFrame(step);
+        else currentShapes = toShapes;
+      };
+      animationFrame = requestAnimationFrame(step);
+    }
+
+    function draw(shapes, duration = 0) {
+      const measure = selected
+        ? metadata.measures.find((x) => x.id === selected)
+        : null;
+      const current = measure ? values[selected]?.[String(year)] || {} : {};
+      const world = Object.values(current).reduce(
+        (sum, v) => sum + (typeof v === "number" && v > 0 ? v : 0),
+        0,
+      );
+      if (!paths.size) {
+        svg.replaceChildren();
+        for (const iso3 of Object.keys(shapes)) {
+          const path = document.createElementNS(NS, "path");
+          path.setAttribute("fill-rule", "evenodd");
+          path.onclick = path.onpointerenter = () =>
+            selectCountry(iso3, path);
+          svg.append(path);
+          paths.set(iso3, path);
+        }
+      }
+      for (const [iso3, path] of paths) {
+        const value = current[iso3];
+        path.style.fill =
+          measure && (value === null || value === undefined)
+            ? "var(--none)"
+            : `hsl(${HUE[iso3] ?? Math.abs(hash(iso3)) % 360} 68% 50%)`;
+      }
+      if (measure) {
+        const value = world;
+        tot.textContent = fmt(value) + " " + measure.unit;
+        note.textContent = measure.note;
+      } else {
+        tot.textContent = "Pick a measure";
+        note.textContent = "The world by land area.";
+      }
+      yo.textContent = year;
+      info.textContent = "Tap or hover over a country.";
+      animateShapes(shapes, duration);
+    }
+
+    function selectCountry(iso3, path) {
+      if (selectedIso && paths.get(selectedIso))
+        paths.get(selectedIso).classList.remove("sel");
+      selectedIso = iso3;
+      path.classList.add("sel");
+      const measure = selected
+        ? metadata.measures.find((x) => x.id === selected)
+        : null;
+      let text = nameFor(iso3);
+      if (measure) {
+        const value = values[selected]?.[String(year)]?.[iso3];
+        if (value == null) text += ": no data for " + year;
+        else {
+          text += " (" + year + "): " + fmt(value) + " " + measure.unit;
+          if (selected !== "population") {
+            const population = values.population?.[String(year)]?.[iso3];
+            if (typeof population === "number" && population > 0) {
+              const per = (value * 1e6) / population;
+              const unit =
+                selected === "ecological_footprint"
+                  ? "global hectares per person"
+                  : selected === "waste_generated"
+                    ? "tonnes per person"
+                    : selected === "greenhouse_gases"
+                      ? "tonnes CO2e per person"
+                      : "tonnes CO2 per person";
+              text += ". That is " + fmt(per) + " " + unit;
+            }
+          }
+        }
+      }
+      info.textContent = text;
+    }
+
+    async function loadShapeFile(measure, year, duration) {
+      const request = ++shapeRequest;
+      setStatus("Loading shapes...");
+      const path = shapeIndex.measures[measure]?.[String(year)];
+      if (!path) throw new Error("No shape file for " + measure + " " + year);
+      const shapes = await fetchJson(path);
+      if (request !== shapeRequest) return;
+      draw(shapes, duration);
+      setStatus("");
+    }
+
+    async function loadBaseShapes(duration) {
+      const request = ++shapeRequest;
+      setStatus("Loading base map...");
+      const shapes = await fetchJson("data/shapes/land.json");
+      if (request !== shapeRequest) return;
+      draw(shapes, duration);
+      setStatus("");
+    }
+
+    async function render(duration = 0) {
+      const measure = selected
+        ? metadata.measures.find((x) => x.id === selected)
+        : null;
+      if (!measure) {
+        try {
+          await loadBaseShapes(duration);
+        } catch (error) {
+          setStatus(error.message);
+          console.error(error);
+        }
+        return;
+      }
+      const shapeMeasure = measure ? selected : "population";
+      const shapeYear = measure ? year : 2023;
+      try {
+        await loadShapeFile(shapeMeasure, shapeYear, duration);
+      } catch (error) {
+        setStatus(error.message);
+        console.error(error);
+      }
+    }
+
+    yr.oninput = () => {
+      year = preferredYear = +yr.value;
+      render(150);
+    };
+
+    async function init() {
+      try {
+        [values, metadata, shapeIndex] = await Promise.all([
+          fetchJson("data/values.json"),
+          fetchJson("data/metadata.json"),
+          fetchJson("data/shapes.json"),
+        ]);
+        buildButtons();
+        chooseMeasure(null);
+        setStatus("");
+      } catch (error) {
+        setStatus("Could not load data: " + error.message);
+        console.error(error);
+      }
+    }
+
+    init();
+  </script>
+</html>
