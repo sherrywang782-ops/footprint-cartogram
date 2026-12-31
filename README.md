@@ -87,7 +87,7 @@ data/raw/ne_110m_admin_0_countries.geojson
 ```
 
 The current solver uses the 110m Natural Earth outline. It has fewer country
-features than the old 10m outline, so current output contains 176 countries.
+features than the 10m outline, so current output contains 176 countries.
 
 ## Pipeline
 
@@ -162,8 +162,7 @@ The solver:
 - Uses a minimum target area of 4 square pixels.
 - Splits each country's target area between polygons by original polygon area.
 
-The current solver is a continuous flow-based cartogram, not the earlier
-centroid-scaling solver.
+The current solver is a continuous flow-based cartogram.
 
 The JSON cache file contains `input_hash`, `measure`, `year`, and `shapes`.
 The input hash includes normalized rows, exact 110m outline bytes, and
@@ -240,17 +239,6 @@ To recreate browser shape files from JSON caches:
 ```
 
 This writes `land.json`, all 138 per-year files, and rebuilds `shapes.json`.
-
-## GitHub Pages
-
-The workflow is `.github/workflows/pages.yml`. It deploys `web/` to GitHub
-Pages on every push to `main` and manual dispatch.
-
-Expected site URL:
-
-```text
-https://sherrywang782-ops.github.io/footprint-cartogram/
-```
 
 ## Data limitations
 
